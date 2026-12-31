@@ -11,27 +11,97 @@ const PLACEHOLDER = "COLE_SUA_CHAVE_ANON_AQUI";
 const TIME_ZONE = "Europe/Lisbon";
 const AUTO_REFRESH_MS = 5 * 60 * 1000;
 
-const COMPETITIONS = {
-  PPL: {
+/* Competições gratuitas da football-data.org, pela ordem das abas.
+   Só aparecem abas de competições com dados (jogos ou classificação),
+   por isso Mundial/Euro surgem sozinhos quando houver época. */
+function leagueZone({ top = 1, mid = 0, drop = 0 }) {
+  return (position, total) => {
+    if (position <= top) return "zone-top";
+    if (mid && position <= mid) return "zone-mid";
+    if (drop && position > total - drop) return "zone-drop";
+    return "";
+  };
+}
+
+const COMPETITIONS = [
+  {
+    code: "PPL",
     name: "Primeira Liga",
     legend: "Linha verde: 1.º lugar. Linha vermelha: lugares de despromoção.",
-    zone: (position, total) => {
-      if (position === 1) return "zone-top";
-      if (position > total - 2) return "zone-drop";
-      return "";
-    },
+    zone: leagueZone({ top: 1, drop: 2 }),
   },
-  CL: {
+  {
+    code: "CL",
     name: "Champions League",
     legend:
       "Linha verde: apuramento direto para os oitavos (1.º–8.º). Linha amarela: play-off (9.º–24.º).",
-    zone: (position) => {
-      if (position <= 8) return "zone-top";
-      if (position <= 24) return "zone-mid";
-      return "";
-    },
+    zone: leagueZone({ top: 8, mid: 24 }),
   },
-};
+  {
+    code: "PL",
+    name: "Premier League",
+    legend: "Linha verde: lugares europeus. Linha vermelha: lugares de despromoção.",
+    zone: leagueZone({ top: 5, drop: 3 }),
+  },
+  {
+    code: "PD",
+    name: "La Liga",
+    legend: "Linha verde: lugares europeus. Linha vermelha: lugares de despromoção.",
+    zone: leagueZone({ top: 4, mid: 6, drop: 3 }),
+  },
+  {
+    code: "BL1",
+    name: "Bundesliga",
+    legend: "Linha verde: lugares europeus. Linha vermelha: lugares de despromoção.",
+    zone: leagueZone({ top: 4, mid: 6, drop: 2 }),
+  },
+  {
+    code: "SA",
+    name: "Serie A",
+    legend: "Linha verde: lugares europeus. Linha vermelha: lugares de despromoção.",
+    zone: leagueZone({ top: 4, mid: 6, drop: 3 }),
+  },
+  {
+    code: "FL1",
+    name: "Ligue 1",
+    legend: "Linha verde: lugares europeus. Linha vermelha: lugares de despromoção.",
+    zone: leagueZone({ top: 3, mid: 6, drop: 2 }),
+  },
+  {
+    code: "DED",
+    name: "Eredivisie",
+    legend: "Linha verde: lugares europeus. Linha vermelha: lugares de despromoção.",
+    zone: leagueZone({ top: 2, mid: 5, drop: 2 }),
+  },
+  {
+    code: "ELC",
+    name: "Championship",
+    legend:
+      "Linha verde: subida direta (1.º–2.º). Linha amarela: play-off de subida (3.º–6.º). Linha vermelha: despromoção.",
+    zone: leagueZone({ top: 2, mid: 6, drop: 3 }),
+  },
+  {
+    code: "BSA",
+    name: "Brasileirão Série A",
+    legend:
+      "Linha verde: lugares de Libertadores. Linha amarela: lugares de Sul-Americana. Linha vermelha: despromoção.",
+    zone: leagueZone({ top: 6, mid: 12, drop: 4 }),
+  },
+  {
+    code: "WC",
+    name: "Mundial",
+    legend: "",
+    zone: () => "",
+  },
+  {
+    code: "EC",
+    name: "Euro",
+    legend: "",
+    zone: () => "",
+  },
+];
+
+const COMP_BY_CODE = Object.fromEntries(COMPETITIONS.map((c) => [c.code, c]));
 
 const state = {
   competition: "PPL",
@@ -52,7 +122,8 @@ const els = {
   standingsLegend: document.getElementById("standingsLegend"),
   lastLoaded: document.getElementById("lastLoaded"),
   refreshBtn: document.getElementById("refreshBtn"),
-  tabs: Array.from(document.querySelectorAll(".tab")),
+  tabsNav: document.getElementById("tabs"),
+  standingsTitle: document.getElementById("standingsTitle"),
   dayTitle: document.getElementById("dayTitle"),
   dayLabel: document.getElementById("dayLabel"),
   dayMatches: document.getElementById("dayMatches"),
@@ -184,6 +255,28 @@ function standingsFor(code) {
     .sort((a, b) => (a.position ?? 999) - (b.position ?? 999));
 }
 
+function availableCompetitions() {
+  const withData = new Set([
+    ...state.matches.map((m) => m.competition_code),
+    ...state.standings.map((s) => s.competition_code),
+  ]);
+  return COMPETITIONS.filter((c) => withData.has(c.code));
+}
+
+function renderTabs() {
+  const available = availableCompetitions();
+  if (available.length && !available.some((c) => c.code === state.competition)) {
+    state.competition = available[0].code;
+  }
+  els.tabsNav.innerHTML = available
+    .map((c) => {
+      const active = c.code === state.competition;
+      return `<button id="tab-${c.code}" class="tab${active ? " is-active" : ""}" role="tab" aria-selected="${active}" data-competition="${c.code}" type="button">${escapeHtml(c.name)}</button>`;
+    })
+    .join("");
+  els.tabsNav.hidden = available.length === 0;
+}
+
 function formFor(teamId, finished) {
   const mine = finished.filter(
     (m) => m.home_team_id === teamId || m.away_team_id === teamId
@@ -199,7 +292,7 @@ function formFor(teamId, finished) {
 
 function matchRow(match, { showScore, showCompetition = false }) {
   const tag = showCompetition
-    ? `<div><span class="match-tag">${escapeHtml(COMPETITIONS[match.competition_code]?.name || match.competition_name || match.competition_code)}</span></div>`
+    ? `<div><span class="match-tag">${escapeHtml(COMP_BY_CODE[match.competition_code]?.name || match.competition_name || match.competition_code)}</span></div>`
     : "";
   const center = showScore
     ? `<div class="match-score">${match.home_score ?? "–"} – ${match.away_score ?? "–"}</div>
@@ -224,7 +317,7 @@ function renderHero(next, code) {
   if (!next) {
     els.hero.innerHTML = `
       <p class="hero-kicker">Próximo jogo</p>
-      <p class="empty">Sem jogos agendados na ${escapeHtml(COMPETITIONS[code].name)} de momento.</p>`;
+      <p class="empty">Sem jogos agendados na ${escapeHtml(COMP_BY_CODE[code].name)} de momento.</p>`;
     return;
   }
   const d = new Date(next.utc_date);
@@ -232,7 +325,7 @@ function renderHero(next, code) {
     ? `${fullFmt.format(d)} · hora por definir`
     : `${fullFmt.format(d)} · <strong>${timeFmt.format(d)}</strong>`;
   els.hero.innerHTML = `
-    <p class="hero-kicker">Próximo jogo · ${escapeHtml(COMPETITIONS[code].name)}${next.matchday ? ` · Jornada ${next.matchday}` : ""}</p>
+    <p class="hero-kicker">Próximo jogo · ${escapeHtml(COMP_BY_CODE[code].name)}${next.matchday ? ` · Jornada ${next.matchday}` : ""}</p>
     <div class="hero-teams">
       <div class="hero-team">
         ${crestHtml(next.home_team_name, next.home_team_crest)}
@@ -249,7 +342,7 @@ function renderHero(next, code) {
 
 function renderStandings(code, finished) {
   const rows = standingsFor(code);
-  const comp = COMPETITIONS[code];
+  const comp = COMP_BY_CODE[code];
   if (!rows.length) {
     els.standingsBody.innerHTML = `<tr><td colspan="11" class="empty">Classificação ainda não disponível.</td></tr>`;
     els.standingsUpdated.textContent = "";
@@ -313,9 +406,14 @@ function renderDay() {
   els.dayTitle.textContent = titles[String(state.dayOffset)] || "Jogos do dia";
   els.dayLabel.textContent = fullFmt.format(target);
 
+  const compOrder = new Map(COMPETITIONS.map((c, i) => [c.code, i]));
   const dayMatches = state.matches
     .filter((m) => lisbonDayKey(new Date(m.utc_date)) === key)
-    .sort((a, b) => new Date(a.utc_date) - new Date(b.utc_date));
+    .sort(
+      (a, b) =>
+        new Date(a.utc_date) - new Date(b.utc_date) ||
+        (compOrder.get(a.competition_code) ?? 99) - (compOrder.get(b.competition_code) ?? 99)
+    );
 
   els.dayMatches.innerHTML = dayMatches.length
     ? dayMatches
@@ -323,11 +421,14 @@ function renderDay() {
           matchRow(m, { showScore: m.status === "FINISHED", showCompetition: true })
         )
         .join("")
-    : `<p class="empty">Sem jogos da Primeira Liga nem da Champions League neste dia.</p>`;
+    : `<p class="empty">Sem jogos neste dia nas competições acompanhadas.</p>`;
 }
 
 function render() {
+  renderTabs();
   const code = state.competition;
+  if (!COMP_BY_CODE[code]) return;
+  els.standingsTitle.textContent = `Classificação · ${COMP_BY_CODE[code].name}`;
   const all = matchesFor(code);
   const now = Date.now();
   const finished = all
@@ -391,16 +492,11 @@ async function refresh({ first = false } = {}) {
 
 /* ---------------- eventos ---------------- */
 
-els.tabs.forEach((tab) => {
-  tab.addEventListener("click", () => {
-    state.competition = tab.dataset.competition;
-    els.tabs.forEach((t) => {
-      const active = t === tab;
-      t.classList.toggle("is-active", active);
-      t.setAttribute("aria-selected", String(active));
-    });
-    if (state.loaded) render();
-  });
+els.tabsNav.addEventListener("click", (event) => {
+  const tab = event.target.closest?.(".tab");
+  if (!tab || !COMP_BY_CODE[tab.dataset.competition]) return;
+  state.competition = tab.dataset.competition;
+  if (state.loaded) render();
 });
 
 els.refreshBtn.addEventListener("click", () => refresh());
