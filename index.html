@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Apito – Futebol</title>
-  <meta name="description" content="Jogos, resultados e classificações da Primeira Liga e da Champions League, atualizados de hora em hora." />
+  <meta name="description" content="Jogos, resultados e classificações da Primeira Liga, Champions League, Premier League, La Liga e outras ligas europeias e do Brasileirão, atualizados de hora em hora." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%2316a34a'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EA%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -25,14 +25,8 @@
   </header>
 
   <main class="wrap">
-    <nav class="tabs" role="tablist" aria-label="Competições">
-      <button id="tab-PPL" class="tab is-active" role="tab" aria-selected="true" data-competition="PPL" type="button">
-        Primeira Liga
-      </button>
-      <button id="tab-CL" class="tab" role="tab" aria-selected="false" data-competition="CL" type="button">
-        Champions League
-      </button>
-    </nav>
+    <!-- Abas geradas por app.js a partir das competições com dados. -->
+    <nav id="tabs" class="tabs" role="tablist" aria-label="Competições"></nav>
 
     <div id="status" class="status" role="status" aria-live="polite">
       <div class="spinner" aria-hidden="true"></div>
