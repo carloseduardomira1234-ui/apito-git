@@ -2,7 +2,7 @@ const clean = (v) => (v || '').trim().replace(/^["']|["']$/g, '').trim();
 const TOKEN = clean(process.env.FOOTBALL_DATA_TOKEN);
 const SB_URL = clean(process.env.SUPABASE_URL).replace(/\/+$/, '');
 const SB_KEY = clean(process.env.SUPABASE_SECRET_KEY);
-const COMPETICOES = ['PPL', 'CL'];
+const COMPETICOES = ['PPL', 'CL', 'PL', 'PD', 'BL1', 'SA', 'FL1', 'DED', 'ELC', 'BSA', 'WC', 'EC'];
 
 if (!TOKEN || !SB_URL || !SB_KEY) {
   console.error('Faltam segredos: FOOTBALL_DATA_TOKEN, SUPABASE_URL ou SUPABASE_SECRET_KEY.');
