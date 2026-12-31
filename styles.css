@@ -157,6 +157,10 @@ body {
 }
 
 /* ---------- Status (loading / erro / vazio) ---------- */
+[hidden] {
+  display: none !important;
+}
+
 .status {
   display: grid;
   place-items: center;
